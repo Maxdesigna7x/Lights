@@ -15,7 +15,14 @@ static QStringList targets(const QString &report) {
     return found;
 }
 
-class Foco : public QWidget {
+#include "visual.h"
+
+class Foco : public Frame {
+    QList<Swatch*> colors;
+    void markColor() {
+        for(auto b:colors)
+            b->setChecked(b->color==QColor("#"+selected()));
+    }
     QSettings prefs{"Focotron","Focotron"};
     QSystemTrayIcon tray;
     QMenu menu;
@@ -81,6 +88,7 @@ class Foco : public QWidget {
             prefs.setValue("off",off);
             if (!off) prefs.setValue("color",pending);
             prefs.sync();
+            markColor();
             display(off ? "Apagado enviado" : "Color enviado  ·  #"+pending);
             pending.clear();
         }
@@ -117,21 +125,7 @@ public:
         } else apply();
     }
     Foco() {
-        setWindowTitle("Focotrón");
-        setFixedWidth(400);
-        setStyleSheet(R"(
-          QWidget { background:#151522; color:#faf8ff; font: 15px sans-serif; }
-          QLabel#headline { font: bold 30px sans-serif; }
-          QLabel#hint { color:#bab9cf; font-size:13px; }
-          QPushButton { border:1px solid #44415e; background:#2b293f; border-radius:13px; padding:12px; font-weight:bold; }
-          QPushButton:hover { background:#413c62; }
-          QPushButton#on {background:#c6fb75;color:#182315;}
-          QPushButton#on:hover {background:#e0ffaa;}
-          QMenu::item {padding:8px 16px;} QMenu::item:selected {background:#413c62;}
-        )");
-        auto layout=new QVBoxLayout(this);
-        layout->setContentsMargins(24,18,24,24);
-        layout->setSpacing(13);
+        auto layout=content;
         auto label=[&](QString text,QString id="") {
             auto l=new QLabel(text);
             l->setTextFormat(Qt::PlainText);
@@ -141,35 +135,60 @@ public:
             layout->addWidget(l);
             return l;
         };
-        label("")->setPixmap(windowIcon().pixmap(108,108));
+        label("")->setPixmap(bulb(108));
+        layout->addSpacing(17);
         label("Focotrón","headline");
+        layout->addSpacing(8);
         devices=label("Iluminación de la PC","hint");
+        devices->setMinimumHeight(46);
+        layout->addSpacing(35);
         auto row=new QHBoxLayout;
         layout->addLayout(row);
         auto button=[&](QString title,QString cmd,QBoxLayout *box) {
             auto b=new QPushButton(title);
             b->setCursor(Qt::PointingHandCursor);
-            box->addWidget(b);
+            box->setSpacing(13);
+            b->setFixedHeight(46);
+            box->addWidget(b,1);
             connect(b,&QPushButton::clicked,this,[this,cmd]{command(cmd);});
             return b;
         };
-        button("Encender","on",row)->setObjectName("on");
+        auto on=button("Encender","on",row);
+        on->setObjectName("on");
+        auto glow=new QGraphicsDropShadowEffect(on);
+        glow->setColor(QColor(165,196,90,78));
+        glow->setBlurRadius(17);
+        glow->setOffset(0,0);
+        on->setGraphicsEffect(glow);
         button("Apagar","off",row);
+        layout->addSpacing(25);
         auto palette=new QHBoxLayout;
         layout->addLayout(palette);
+        palette->setContentsMargins(2,0,2,0);
         for (QString color : {"FF526E","FFAC52","BDFA78","42E5ED","AB65FF","FF76CC","FFFFFF"}) {
-            auto swatch=button("",color,palette);
+            if(!colors.isEmpty()) palette->addStretch();
+            auto swatch=new Swatch(QColor("#"+color));
+            colors.append(swatch);
+            palette->addWidget(swatch);
             swatch->setAccessibleName("Color #"+color);
             swatch->setToolTip("#"+color);
-            swatch->setFixedSize(36,36);
-            swatch->setStyleSheet("QPushButton{border-radius:18px;background:#"+color+";border:3px solid #151522;} QPushButton:hover{border:2px solid white;}");
+            swatch->setCursor(Qt::PointingHandCursor);
+            connect(swatch,&QPushButton::clicked,this,[this,color]{
+                markColor();
+                command(color);
+            });
         }
+        markColor();
+        layout->addSpacing(25);
         auto options=new QHBoxLayout;
         layout->addLayout(options);
         button("Modo noche","240903",options)->setToolTip("Ámbar tenue");
         button("Detectar","scan",options);
+        layout->addSpacing(25);
         status=label("","hint");
+        status->setMinimumHeight(23);
         setup=new QPushButton("Cómo activar las luces");
+        setup->setFixedHeight(46);
         layout->addWidget(setup);
         setup->hide();
         connect(setup,&QPushButton::clicked,this,[this]{
@@ -180,6 +199,7 @@ public:
             msg.setTextInteractionFlags(Qt::TextSelectableByMouse);
             msg.exec();
         });
+        menu.setStyleSheet("QMenu{background:#202126;color:#eee;} QMenu::item{padding:7px 14px;} QMenu::item:selected{background:#414349;}");
         tray.setIcon(windowIcon());
         menu.addAction("Abrir Focotrón",this,[this]{showMain();});
         menu.addSeparator();
@@ -204,7 +224,7 @@ public:
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     app.setDesktopFileName("focotron");
-    app.setWindowIcon(QIcon(app.applicationDirPath()+"/focotron.png"));
+    app.setWindowIcon(QIcon(app.applicationDirPath()+"/focotron-draw.png"));
     QString cmd=app.arguments().value(1,"show");
     auto path=QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)+"/focotron.sock";
     QLockFile lock(path+".lock");

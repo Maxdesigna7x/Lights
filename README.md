@@ -4,6 +4,8 @@
 
 Control de luces internas para Linux con Qt 6 y OpenRGB. Probado en Arch Linux con GNOME, tres Corsair Vengeance RGB Pro DDR4 y una Gigabyte B660M DS3H DDR4.
 
+![Ventana de Focotrón](ventana.png)
+
 ## Uso
 
 Abre **Focotrón** desde Aplicaciones. Elige un color o pulsa **Apagar**. **Encender** recupera el último color sólido enviado desde la app (violeta al inicio). El modo noche aplica un ámbar tenue. Los efectos animados anteriores no se restauran.

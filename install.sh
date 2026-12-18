@@ -7,7 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 g++ -fPIC -O2 -Wall -std=c++17 main.cpp -o "$tmp/focotron" $(pkg-config --cflags --libs Qt6Widgets Qt6Network)
 install -Dm755 "$tmp/focotron" "$dir/focotron"
-install -Dm644 focotron.png "$dir/focotron.png"
+install -Dm644 focotron.png "$dir/focotron-draw.png"
 mkdir -p "$base/applications"
 cat > "$base/applications/focotron.desktop" <<DESKTOP
 [Desktop Entry]
@@ -15,7 +15,7 @@ Type=Application
 Name=Focotrón
 Comment=Controla las luces RGB de tu PC
 Exec="$dir/focotron"
-Icon=$dir/focotron.png
+Icon=$dir/focotron-draw.png
 Terminal=false
 Categories=Utility;Qt;
 Keywords=RGB;LED;Luces;OpenRGB;
