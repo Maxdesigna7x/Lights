@@ -128,6 +128,7 @@ impl Ui {
         hero.area
             .set_tooltip_text(Some("Vista previa de la RAM · Efecto aproximado"));
         body.append(&hero.area);
+        const SIZE: i32 = 29;
         let effects = gtk::Box::new(Horizontal, 1);
         effects.add_css_class("effects");
         effects.set_homogeneous(true);
@@ -136,7 +137,7 @@ impl Ui {
         for (name, title, _) in rgb::MODES {
             let b = Button::new();
             b.set_child(Some(&icons::effect(name)));
-            b.set_height_request(31);
+            b.set_size_request(SIZE, SIZE);
             b.set_cursor_from_name(Some("pointer"));
             b.add_css_class("effect");
             b.set_tooltip_text(Some(title));
@@ -160,7 +161,7 @@ impl Ui {
             } else {
                 "Editar segundo color"
             }));
-            b.set_size_request(35, 35);
+            b.set_size_request(SIZE, SIZE);
             b.add_css_class("chip");
             let state = slot.clone();
             let a = first.downgrade();
@@ -187,14 +188,15 @@ impl Ui {
         row.append(&on);
         row.append(&pill(tx, "off", "Apagar", ""));
         body.append(&row);
-        let grid = gtk::Grid::builder()
-            .column_spacing(15)
-            .row_spacing(15)
+        let grid = gtk::Box::builder()
+            .orientation(Horizontal)
+            .spacing(10)
+            .halign(gtk::Align::Center)
             .margin_top(15)
             .margin_bottom(15)
             .build();
         let mut dots = Vec::new();
-        for (i, (name, cmd, _)) in PALETTE.into_iter().enumerate() {
+        for (name, cmd, _) in PALETTE {
             let dot = Button::new();
             dot.set_tooltip_text(Some(name));
             dot.update_property(&[gtk::accessible::Property::Label(name)]);
@@ -207,13 +209,15 @@ impl Ui {
                     cmd.into()
                 });
             });
-            dot.set_size_request(74, 74);
+            dot.set_size_request(SIZE, SIZE);
+            dot.set_cursor_from_name(Some("pointer"));
             dot.add_css_class("swatch");
             dot.add_css_class(&format!("c{cmd}"));
-            grid.attach(&dot, i as i32 % 4, i as i32 / 4, 1, 1);
+            grid.append(&dot);
             dots.push(dot);
         }
-        grid.attach(&pair, 3, 1, 1, 1);
+        pair.set_margin_start(6);
+        grid.append(&pair);
         body.append(&grid);
         let bottom = gtk::Box::new(Horizontal, 14);
         let night = pill(tx, "240903", "Modo Noche", "moon");
@@ -284,8 +288,8 @@ impl Ui {
             (true, &s.second, &self.second),
         ] {
             let chip = gtk::DrawingArea::builder()
-                .content_width(35)
-                .content_height(35)
+                .content_width(29)
+                .content_height(29)
                 .build();
             let color = gdk::RGBA::parse(format!("#{col}")).unwrap();
             chip.set_draw_func(move |_, c, w, h| {
