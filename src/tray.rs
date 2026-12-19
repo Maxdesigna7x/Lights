@@ -4,7 +4,7 @@ impl ksni::Tray for Tray {
         "focotron".into()
     }
     fn title(&self) -> String {
-        "Focotrón".into()
+        "Luces".into()
     }
     fn icon_name(&self) -> String {
         "focotron".into()
@@ -14,7 +14,7 @@ impl ksni::Tray for Tray {
     }
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         [
-            ("Abrir Focotrón", "show"),
+            ("Abrir Luces", "show"),
             ("Encender", "on"),
             ("Apagar", "off"),
             ("Modo noche", "240903"),

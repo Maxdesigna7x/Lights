@@ -1,4 +1,4 @@
-"""Registrar o quitar el atajo de Focotrón en GNOME."""
+"""Registrar o quitar el atajo de Luces en GNOME."""
 from pathlib import Path
 import sys
 from gi.repository import Gio
@@ -14,7 +14,7 @@ if "--remove" in sys.argv:
     for field in ("name", "command", "binding"):
         shortcut.reset(field)
 else:
-    shortcut.set_string("name", "Focotrón · Alternar luces")
+    shortcut.set_string("name", "Luces · Alternar luces")
     shortcut.set_string("command", f'"{Path.home()}/.local/share/focotron/focotron" toggle')
     shortcut.set_string("binding", "<Control><Alt>l")
     if path not in paths:

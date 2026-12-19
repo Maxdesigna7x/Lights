@@ -12,14 +12,14 @@ mkdir -p "$base/applications"
 cat > "$base/applications/focotron.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Focotrón
+Name=Luces
 Comment=Controla las luces RGB de tu PC
 Exec="$dir/focotron"
 Icon=focotron
 StartupWMClass=io.github.Maxdesigna7x.Focotron
 Terminal=false
 Categories=Utility;GTK;
-Keywords=RGB;LED;Luces;OpenRGB;
+Keywords=RGB;LED;Focotrón;Focotron;OpenRGB;
 Actions=On;Off;Night;
 
 [Desktop Action On]
@@ -35,4 +35,4 @@ Name=Modo noche
 Exec="$dir/focotron" 240903
 DESKTOP
 if command -v update-desktop-database >/dev/null; then update-desktop-database "$base/applications"; fi
-echo "Focotrón instalado en $dir"
+echo "Luces instalada en $dir"

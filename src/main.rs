@@ -71,7 +71,7 @@ impl Ui {
         );
         let win = gtk::ApplicationWindow::builder()
             .application(app)
-            .title("Focotrón")
+            .title("Luces")
             .icon_name("focotron")
             .resizable(false)
             .hide_on_close(true)
@@ -440,7 +440,7 @@ fn main() {
         unsafe { std::env::set_var("GSK_RENDERER", "cairo") }
     }
     glib::set_prgname(Some("focotron"));
-    glib::set_application_name("Focotrón");
+    glib::set_application_name("Luces");
     let app = gtk::Application::builder()
         .application_id("io.github.Maxdesigna7x.Focotron")
         .flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE)

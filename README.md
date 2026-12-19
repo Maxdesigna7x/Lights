@@ -1,10 +1,10 @@
-<img src="focotron.png" alt="Icono de Focotrón" width="92">
+<img src="focotron.png" alt="Icono de Luces" width="92">
 
-# Focotrón
+# Luces
 
 Control de iluminación de memorias Corsair Vengeance RGB Pro DDR4 para Linux, escrito en Rust con GTK4 y OpenRGB. La ventana sigue el diseño de [Calculadora](https://github.com/Maxdesigna7x/calculadora).
 
-![Ventana de Focotrón](ventana.png)
+![Ventana de Luces](ventana.png)
 
 ## Uso
 
@@ -15,7 +15,7 @@ Control de iluminación de memorias Corsair Vengeance RGB Pro DDR4 para Linux, e
 - **Detectar** busca luces y muestra la lista. El foco pequeño de arriba permite consultar el estado guardado. OpenRGB trabaja en segundo plano y puede tardar varios segundos.
 - Cerrar o pulsar Esc oculta la ventana. Para salir, usa el menú del panel con AppIndicator o el comando `quit`.
 
-La app conserva las preferencias de la versión anterior en `~/.config/Focotron/Focotron.conf`. Los cambios realizados desde otras aplicaciones pueden diferir de la vista previa. Las órdenes se limitan a los módulos de memoria compatibles. La placa base, el procesador y los ventiladores quedan fuera del control de Focotrón.
+La app conserva las preferencias de la versión anterior en `~/.config/Focotron/Focotron.conf`. Los cambios realizados desde otras aplicaciones pueden diferir de la vista previa. Las órdenes se limitan a los módulos de memoria compatibles. La placa base, el procesador y los ventiladores quedan fuera del control de Luces.
 
 ## Arch Linux
 
