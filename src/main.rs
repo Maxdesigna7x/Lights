@@ -1,4 +1,5 @@
 mod art;
+mod preview;
 mod rgb;
 mod tray;
 use async_channel::Sender;
@@ -41,7 +42,12 @@ fn pill(tx: &Sender<String>, cmd: &'static str, title: &str, icon: &'static str)
 }
 struct Ui {
     win: gtk::ApplicationWindow,
-    hero: Button,
+    hero: preview::Preview,
+    mode: Button,
+    pair: gtk::Box,
+    first: Button,
+    second: Button,
+    slot: std::rc::Rc<std::cell::Cell<bool>>,
     dots: Vec<Button>,
     night: Button,
     pop: gtk::Popover,
@@ -117,13 +123,69 @@ impl Ui {
         body.set_margin_start(21);
         body.set_margin_end(21);
         body.set_margin_bottom(22);
-        let hero = action(tx, "toggle", "Alternar luces");
-        hero.add_css_class("hero");
-        hero.set_child(Some(&art::art("hero")));
-        hero.set_margin_top(5);
-        hero.set_margin_bottom(7);
-        hero.set_halign(gtk::Align::Center);
-        body.append(&hero);
+        let hero = preview::Preview::new();
+        hero.area
+            .set_tooltip_text(Some("Vista previa de la RAM · Efecto aproximado"));
+        body.append(&hero.area);
+        let effects = gtk::Box::new(Horizontal, 8);
+        effects.set_margin_bottom(14);
+        let mode = Button::new();
+        mode.set_height_request(44);
+        mode.set_hexpand(true);
+        mode.add_css_class("effect");
+        let menu = gtk::Popover::new();
+        menu.set_parent(&mode);
+        let options = gtk::Box::new(Vertical, 2);
+        for (name, title, _) in rgb::MODES {
+            let b = Button::with_label(title);
+            b.add_css_class("option");
+            b.set_tooltip_text(Some(name));
+            let send = tx.clone();
+            let pop = menu.downgrade();
+            b.connect_clicked(move |_| {
+                if let Some(p) = pop.upgrade() {
+                    p.popdown()
+                }
+                let _ = send.try_send(format!("mode:{name}"));
+            });
+            options.append(&b);
+        }
+        menu.set_child(Some(&options));
+        let m = menu.clone();
+        mode.connect_clicked(move |_| m.popup());
+        mode.connect_destroy(move |_| menu.unparent());
+        effects.append(&mode);
+        let pair = gtk::Box::new(Horizontal, 6);
+        let first = Button::new();
+        let second = Button::new();
+        let slot = std::rc::Rc::new(std::cell::Cell::new(false));
+        for (idx, b) in [&first, &second].into_iter().enumerate() {
+            b.set_tooltip_text(Some(if idx == 0 {
+                "Editar primer color"
+            } else {
+                "Editar segundo color"
+            }));
+            b.set_size_request(42, 42);
+            b.add_css_class("chip");
+            let state = slot.clone();
+            let a = first.downgrade();
+            let z = second.downgrade();
+            b.connect_clicked(move |_| {
+                state.set(idx == 1);
+                for (j, button) in [&a, &z].into_iter().enumerate() {
+                    if let Some(bb) = button.upgrade() {
+                        if j == idx {
+                            bb.add_css_class("active")
+                        } else {
+                            bb.remove_css_class("active")
+                        }
+                    }
+                }
+            });
+            pair.append(b);
+        }
+        effects.append(&pair);
+        body.append(&effects);
         let row = gtk::Box::new(Horizontal, 14);
         let on = pill(tx, "on", "Encender", "on");
         on.add_css_class("on");
@@ -138,7 +200,18 @@ impl Ui {
             .build();
         let mut dots = Vec::new();
         for (i, (name, cmd, _)) in PALETTE.into_iter().enumerate() {
-            let dot = action(tx, cmd, name);
+            let dot = Button::new();
+            dot.set_tooltip_text(Some(name));
+            dot.update_property(&[gtk::accessible::Property::Label(name)]);
+            let send = tx.clone();
+            let active = slot.clone();
+            dot.connect_clicked(move |_| {
+                let _ = send.try_send(if active.get() {
+                    format!("second:{cmd}")
+                } else {
+                    cmd.into()
+                });
+            });
             dot.set_size_request(74, 74);
             dot.add_css_class("swatch");
             dot.add_css_class(&format!("c{cmd}"));
@@ -166,6 +239,11 @@ impl Ui {
         Self {
             win,
             hero,
+            mode,
+            pair,
+            first,
+            second,
+            slot,
             dots,
             night,
             pop,
@@ -176,7 +254,7 @@ impl Ui {
     }
     fn paint(&self, s: &State) {
         for (b, (_, key, _)) in self.dots.iter().zip(PALETTE) {
-            if !s.off && key == s.color {
+            if !s.off && rgb::MODES[s.mode].2 == 1 && key == s.color {
                 b.add_css_class("chosen")
             } else {
                 b.remove_css_class("chosen")
@@ -187,19 +265,42 @@ impl Ui {
         } else {
             self.night.remove_css_class("night")
         }
-        self.hero.set_tooltip_text(Some(if s.off {
-            "Encender luces"
-        } else {
-            "Apagar luces"
-        }));
+        self.hero.update(s);
+        let (_, title, count) = rgb::MODES[s.mode];
+        self.mode.set_label(&format!("{title}    ⌄"));
+        self.pair.set_visible(count == 2);
+        if count != 2 {
+            self.slot.set(false);
+        }
+        for (idx, col, b) in [
+            (false, &s.color, &self.first),
+            (true, &s.second, &self.second),
+        ] {
+            let chip = gtk::DrawingArea::builder()
+                .content_width(42)
+                .content_height(42)
+                .build();
+            let color = gdk::RGBA::parse(format!("#{col}")).unwrap();
+            chip.set_draw_func(move |_, c, w, h| {
+                c.set_source_rgba(
+                    color.red() as f64,
+                    color.green() as f64,
+                    color.blue() as f64,
+                    1.,
+                );
+                c.arc(w as f64 / 2., h as f64 / 2., 14., 0., std::f64::consts::TAU);
+                c.fill().unwrap();
+            });
+            b.set_child(Some(&chip));
+            if idx == self.slot.get() {
+                b.add_css_class("active")
+            } else {
+                b.remove_css_class("active")
+            }
+        }
     }
     fn busy(&self, b: bool) {
         self.spinner.set_spinning(b);
-        if b {
-            self.hero.add_css_class("busy")
-        } else {
-            self.hero.remove_css_class("busy")
-        }
     }
     fn message(&self, s: &str, open: bool) {
         self.detail.set_label(s);
@@ -251,6 +352,7 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
                 match res {
                     Ok(list) => {
                         names = list;
+                        ui.hero.count(names.len());
 
                         if let Job::Set(state) = job {
                             saved = state
@@ -258,7 +360,7 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
                         let state = if saved.off {
                             "Apagado".into()
                         } else {
-                            format!("Color  #{}", saved.color)
+                            rgb::MODES[saved.mode].1.to_string()
                         };
                         ui.message(&format!("{}\n\n{state}", rgb::summary(&names)), false);
                     }
@@ -272,7 +374,11 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
                     }
                 }
             }
-            key if matches!(key, "on" | "off" | "toggle") || rgb::hex(key) => {
+            key if matches!(key, "on" | "off" | "toggle")
+                || rgb::hex(key)
+                || key.starts_with("mode:")
+                || key.starts_with("second:") =>
+            {
                 desired.apply(key);
                 ui.paint(&desired);
                 pending = Some(Job::Set(desired.clone()));
@@ -340,6 +446,7 @@ fn main() {
             key.as_str(),
             "show" | "on" | "off" | "toggle" | "scan" | "quit"
         ) && !rgb::hex(&key)
+            && !rgb::MODES.iter().any(|m| key == format!("mode:{}", m.0))
         {
             return glib::ExitCode::FAILURE;
         }

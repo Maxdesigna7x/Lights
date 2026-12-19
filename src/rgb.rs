@@ -1,9 +1,25 @@
 use std::{fs, path::PathBuf, process::Command};
 
+// OpenRGB name, visible name, number of color controls.
+pub const MODES: [(&str, &str, usize); 11] = [
+    ("Direct", "Color fijo", 1),
+    ("Custom", "Degradado", 2),
+    ("Color Shift", "Transición", 2),
+    ("Color Pulse", "Pulso", 2),
+    ("Rainbow Wave", "Onda arcoíris", 0),
+    ("Color Wave", "Onda de color", 2),
+    ("Visor", "Visor", 2),
+    ("Rain", "Lluvia", 2),
+    ("Marquee", "Marquesina", 1),
+    ("Rainbow", "Arcoíris", 0),
+    ("Sequential", "Secuencial", 1),
+];
 #[derive(Clone, Debug, PartialEq)]
 pub struct State {
     pub color: String,
     pub off: bool,
+    pub mode: usize,
+    pub second: String,
 }
 
 fn path() -> PathBuf {
@@ -22,6 +38,17 @@ impl State {
                 .find(|v| hex(v) && *v != "000000")
                 .unwrap_or("AB65FF")
                 .into(),
+            mode: s
+                .lines()
+                .find_map(|l| l.strip_prefix("mode="))
+                .and_then(|n| MODES.iter().position(|m| m.0 == n))
+                .unwrap_or(0),
+            second: s
+                .lines()
+                .filter_map(|l| l.strip_prefix("second="))
+                .find(|v| hex(v))
+                .unwrap_or("42E5ED")
+                .into(),
             off: s.lines().any(|l| l == "off=true"),
         }
     }
@@ -30,7 +57,20 @@ impl State {
             "toggle" => self.off = !self.off,
             "off" | "000000" => self.off = true,
             "on" => self.off = false,
+            c if c.starts_with("mode:") => {
+                if let Some(i) = MODES.iter().position(|m| m.0 == &c[5..]) {
+                    self.mode = i;
+                    self.off = false
+                }
+            }
+            c if c.starts_with("second:") && hex(&c[7..]) && MODES[self.mode].2 == 2 => {
+                self.second = c[7..].into();
+                self.off = false
+            }
             c if hex(c) => {
+                if MODES[self.mode].2 == 0 || c == "240903" {
+                    self.mode = 0;
+                }
                 self.color = c.to_uppercase();
                 self.off = false
             }
@@ -43,7 +83,10 @@ impl State {
         let tmp = file.with_extension("tmp");
         fs::write(
             &tmp,
-            format!("[General]\ncolor={}\noff={}\n", self.color, self.off),
+            format!(
+                "[General]\ncolor={}\noff={}\nmode={}\nsecond={}\n",
+                self.color, self.off, MODES[self.mode].0, self.second
+            ),
         )?;
         fs::rename(tmp, file)
     }
@@ -59,7 +102,13 @@ fn run(args: &[&str]) -> Result<String, String> {
     if output.status.code() == Some(127) {
         return Err("Instala OpenRGB para controlar las luces.".into());
     }
-    if !output.status.success() || msg.contains("error:") || msg.contains("cannot find device") {
+    if !output.status.success()
+        || msg.contains("error:")
+        || msg.contains("cannot find device")
+        || msg.contains("wrong number of colors")
+        || msg.contains("invalid mode")
+        || msg.contains("not supported")
+    {
         return Err(
             "OpenRGB no completó la operación. Revisa los permisos y pulsa Detectar.".into(),
         );
@@ -67,46 +116,67 @@ fn run(args: &[&str]) -> Result<String, String> {
     Ok(out.into_owned())
 }
 fn devices(s: &str) -> Vec<String> {
-    s.lines()
-        .filter_map(|l| l.trim().split_once(": "))
-        .filter(|(i, n)| {
-            i.parse::<usize>().is_ok()
-                && [
-                    "vengeance rgb",
-                    "dominator platinum rgb",
-                    "corsair dram",
-                    "b660m ds3h",
-                    "gigabyte rgb fusion",
-                    "it5702",
-                ]
-                .iter()
-                .any(|key| n.to_lowercase().contains(key))
-        })
-        .map(|(_, n)| n.trim().to_owned())
-        .collect()
+    let mut list = vec![];
+    let mut name = "";
+    for line in s.lines().map(str::trim) {
+        if let Some((i, n)) = line.split_once(": ")
+            && i.parse::<usize>().is_ok()
+        {
+            name = n.trim();
+        }
+        if let Some(modes) = line.strip_prefix("Modes:")
+            && name == "Corsair Vengeance RGB Pro DDR4"
+            && MODES.iter().all(|m| {
+                modes
+                    .replace(['[', ']'], "")
+                    .split('\'')
+                    .any(|part| part == m.0 || part.split_whitespace().any(|w| w == m.0))
+            })
+        {
+            list.push(name.to_string());
+        }
+    }
+    list
 }
 pub fn scan() -> Result<Vec<String>, String> {
-    let names = devices(&run(&["--list-devices"])?);
+    let names = devices(&run(&["--list-detailed"])?);
     if names.is_empty() {
-        Err("Sin luces compatibles. Revisa el acceso de OpenRGB a USB e I²C.".into())
+        Err("No se encontró RAM Corsair compatible con estos modos. Revisa OpenRGB e I²C.".into())
     } else {
         Ok(names)
     }
 }
-pub fn send(names: &[String], state: &State) -> Result<(), String> {
-    let mut args = vec![];
-    for (i, n) in names.iter().enumerate() {
-        if !names[..i].contains(n) {
-            args.extend([
-                "--device",
-                n.as_str(),
-                "--color",
-                if state.off { "000000" } else { &state.color },
-            ]);
-        }
+pub fn gradient(a: &str, b: &str, i: usize) -> String {
+    let channel = |k: usize| {
+        let byte = |v: &str| u8::from_str_radix(&v[k..k + 2], 16).unwrap() as usize;
+        (byte(a) * (9 - i) + byte(b) * i + 4) / 9
+    };
+    format!("{:02X}{:02X}{:02X}", channel(0), channel(2), channel(4))
+}
+fn effect(s: &State) -> (&'static str, Option<String>) {
+    if s.off {
+        return ("Direct", Some("000000".into()));
     }
-    if args.is_empty() {
-        return Err("Pulsa Detectar antes de continuar.".into());
+    let (name, _, count) = MODES[s.mode];
+    let colors = match (name, count) {
+        ("Custom", _) => Some(
+            (0..10)
+                .map(|i| gradient(&s.color, &s.second, i))
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+        (_, 0) => None,
+        (_, 2) => Some(format!("{},{}", s.color, s.second)),
+        _ => Some(s.color.clone()),
+    };
+    (name, colors)
+}
+pub fn send(names: &[String], state: &State) -> Result<(), String> {
+    let n = names.first().ok_or("Pulsa Detectar antes de continuar.")?;
+    let (name, colors) = effect(state);
+    let mut args = vec!["--device", n.as_str(), "--mode", name];
+    if let Some(c) = &colors {
+        args.extend(["--color", c]);
     }
     run(&args)?;
     state
@@ -114,37 +184,42 @@ pub fn send(names: &[String], state: &State) -> Result<(), String> {
         .map_err(|_| "No se pudieron guardar las preferencias.".into())
 }
 pub fn summary(names: &[String]) -> String {
-    names
-        .iter()
-        .enumerate()
-        .filter(|(i, n)| !names[..*i].contains(n))
-        .map(|(_, n)| format!("{} × {}", names.iter().filter(|x| *x == n).count(), n))
-        .collect::<Vec<_>>()
-        .join("\n")
+    format!("{} × {}", names.len(), names[0])
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn filter() {
-        let list = devices(
-            "0: Corsair Vengeance RGB Pro DDR4\n1: Corsair Vengeance RGB Pro DDR4\n2: Keyboard\n3: B660M DS3H DDR4",
-        );
-        assert_eq!(
-            summary(&list),
-            "2 × Corsair Vengeance RGB Pro DDR4\n1 × B660M DS3H DDR4"
-        );
+    fn modes() {
+        let mut s = State {
+            off: false,
+            color: "FF0000".into(),
+            second: "0000FF".into(),
+            mode: 0,
+        };
+        for (n, _, count) in MODES {
+            s.apply(&format!("mode:{n}"));
+            let (m, c) = effect(&s);
+            assert_eq!(n, m);
+            assert_eq!(
+                c.map(|v| v.split(',').count()).unwrap_or(0),
+                if n == "Custom" { 10 } else { count }
+            );
+            s.apply("off");
+            assert_eq!(effect(&s), ("Direct", Some("000000".into())));
+            s.apply("toggle");
+            assert_eq!(effect(&s).0, n);
+        }
     }
     #[test]
-    fn toggle() {
-        let mut s = State {
-            color: "AB65FF".into(),
-            off: true,
-        };
-        for c in ["fa0123", "off", "toggle", "invalid"] {
-            s.apply(c)
-        }
-        assert!(!s.off);
-        assert_eq!(s.color, "FA0123");
+    fn ram_only() {
+        let modes = "Modes: [Direct] Custom 'Color Shift' 'Color Pulse' 'Rainbow Wave' 'Color Wave' Visor Rain Marquee Rainbow Sequential";
+        assert_eq!(
+            devices(&format!(
+                "0: Corsair Vengeance RGB Pro DDR4\n {modes}\n1: B660M DS3H DDR4\n {modes}"
+            ))
+            .len(),
+            1
+        );
     }
 }

@@ -1,9 +1,8 @@
 use gtk4::{
     DrawingArea,
-    cairo::{Context, LineCap, LineJoin, LinearGradient, RadialGradient},
+    cairo::{Context, LineCap, LineJoin},
     prelude::*,
 };
-use std::f64::consts::TAU;
 fn bulb(c: &Context) {
     c.move_to(-14., 27.);
     c.curve_to(-21., 27., -12., 17., -26., 2.);
@@ -24,35 +23,8 @@ fn bulb(c: &Context) {
     c.move_to(-8., 44.);
     c.curve_to(-6., 53., 6., 53., 8., 44.);
 }
-fn halo(c: &Context, y: f64, r: f64, rgb: [f64; 3], alpha: f64) {
-    let g = RadialGradient::new(0., y, 0., 0., y, r);
-    for (v, a) in [(0., alpha), (1., 0.)] {
-        g.add_color_stop_rgba(v, rgb[0], rgb[1], rgb[2], a);
-    }
-    c.set_source(&g).unwrap();
-    c.paint().unwrap();
-}
-fn glow(c: &Context, h: f64) {
-    for (w, a) in [
-        (40., 0.012),
-        (29., 0.02),
-        (20., 0.031),
-        (13., 0.05),
-        (8., 0.08),
-        (4., 1.),
-    ] {
-        let g = LinearGradient::new(0., -h, 0., h);
-        g.add_color_stop_rgba(0., 1., 0.78, 0.55, a);
-        g.add_color_stop_rgba(0.50, 0.79, 0.79, 0.69, a);
-        g.add_color_stop_rgba(1., 0.5, 0.88, 0.96, a);
-        c.set_source(&g).unwrap();
-        c.set_line_width(w);
-        c.stroke_preserve().unwrap();
-    }
-    c.new_path();
-}
 pub fn art(kind: &'static str) -> DrawingArea {
-    let size = if kind == "hero" { 260 } else { 22 };
+    let size = 22;
     let area = DrawingArea::builder()
         .content_width(size)
         .content_height(size)
@@ -64,19 +36,6 @@ pub fn art(kind: &'static str) -> DrawingArea {
         c.set_line_width(1.5);
         c.set_source_rgb(0.88, 0.89, 0.91);
         match kind {
-            "hero" => {
-                halo(c, 0., 125., [0.5, 0.51, 0.54], 0.22);
-                halo(c, -55., 78., [1., 0.67, 0.35], 0.10);
-                halo(c, 58., 75., [0.32, 0.78, 0.96], 0.09);
-                c.arc(0., 0., 107.5, 0., TAU);
-                c.set_source_rgba(0.85, 0.87, 0.9, 0.14);
-                c.set_line_width(2.5);
-                c.stroke().unwrap();
-                c.arc(0., 0., 90., 0., TAU);
-                glow(c, 90.);
-                bulb(c);
-                glow(c, 49.);
-            }
             "moon" => {
                 c.move_to(-2., -9.);
                 c.curve_to(-15., -4., -7., 14., 5., 7.);

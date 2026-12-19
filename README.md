@@ -2,19 +2,20 @@
 
 # Focotrón
 
-Control de iluminación interna para Linux, escrito en Rust con GTK4 y OpenRGB. La ventana sigue el diseño de [Calculadora](https://github.com/Maxdesigna7x/calculadora).
+Control de iluminación de memorias Corsair Vengeance RGB Pro DDR4 para Linux, escrito en Rust con GTK4 y OpenRGB. La ventana sigue el diseño de [Calculadora](https://github.com/Maxdesigna7x/calculadora).
 
 ![Ventana de Focotrón](ventana.png)
 
 ## Uso
 
-- Pulsa el foco central o usa **Ctrl + Alt + L** si configuraste el atajo en GNOME.
-- **Encender** recupera el último color sólido enviado. **Apagar** envía negro. **Modo Noche** selecciona ámbar tenue.
-- Los siete círculos aplican colores. Si pulsas varias veces durante un cambio, se conserva la última selección pendiente.
+- El dibujo superior muestra una aproximación animada de la última selección. Los tres módulos se controlan juntos. La app no recibe telemetría en vivo de cada LED.
+- El selector ofrece Color fijo, Degradado, Transición, Pulso, Onda arcoíris, Onda de color, Visor, Lluvia, Marquesina, Arcoíris y Secuencial. Degradado usa el modo Custom con diez colores interpolados.
+- En efectos de dos colores, pulsa uno de los dos círculos pequeños y luego un color de la paleta. En los dos modos arcoíris, pulsar un color cambia a Color fijo.
+- **Encender** recupera el efecto guardado. **Apagar** envía negro. **Modo Noche** selecciona ámbar tenue. Usa **Ctrl + Alt + L** para alternar si configuraste el atajo en GNOME.
 - **Detectar** busca luces y muestra la lista. El foco pequeño de arriba permite consultar el estado guardado. OpenRGB trabaja en segundo plano y puede tardar varios segundos.
 - Cerrar o pulsar Esc oculta la ventana. Para salir, usa el menú del panel con AppIndicator o el comando `quit`.
 
-La app conserva las preferencias de la versión anterior en `~/.config/Focotron/Focotron.conf`. El estado refleja las órdenes enviadas, no cambios hechos desde otras apps. No restaura animaciones ni ajusta ventiladores o tamaños de zonas ARGB. El filtro en `src/rgb.rs` admite las familias Corsair y Gigabyte del equipo de referencia.
+La app conserva las preferencias de la versión anterior en `~/.config/Focotron/Focotron.conf`. Los cambios realizados desde otras aplicaciones pueden diferir de la vista previa. Las órdenes se limitan a los módulos de memoria compatibles. La placa base, el procesador y los ventiladores quedan fuera del control de Focotrón.
 
 ## Arch Linux
 
@@ -34,6 +35,7 @@ app="$HOME/.local/share/focotron/focotron"
 "$app" on
 "$app" off
 "$app" FF76CC
+"$app" "mode:Rainbow Wave"
 "$app" scan
 "$app" quit
 ```
