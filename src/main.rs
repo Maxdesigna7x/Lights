@@ -1,4 +1,5 @@
 mod art;
+mod icons;
 mod preview;
 mod rgb;
 mod tray;
@@ -43,7 +44,7 @@ fn pill(tx: &Sender<String>, cmd: &'static str, title: &str, icon: &'static str)
 struct Ui {
     win: gtk::ApplicationWindow,
     hero: preview::Preview,
-    mode: Button,
+    mode: Vec<Button>,
     pair: gtk::Box,
     first: Button,
     second: Button,
@@ -127,35 +128,29 @@ impl Ui {
         hero.area
             .set_tooltip_text(Some("Vista previa de la RAM · Efecto aproximado"));
         body.append(&hero.area);
-        let effects = gtk::Box::new(Horizontal, 8);
+        let effects = gtk::Box::new(Horizontal, 1);
+        effects.add_css_class("effects");
+        effects.set_homogeneous(true);
         effects.set_margin_bottom(14);
-        let mode = Button::new();
-        mode.set_height_request(44);
-        mode.set_hexpand(true);
-        mode.add_css_class("effect");
-        let menu = gtk::Popover::new();
-        menu.set_parent(&mode);
-        let options = gtk::Box::new(Vertical, 2);
+        let mut mode = Vec::new();
         for (name, title, _) in rgb::MODES {
-            let b = Button::with_label(title);
-            b.add_css_class("option");
-            b.set_tooltip_text(Some(name));
+            let b = Button::new();
+            b.set_child(Some(&icons::effect(name)));
+            b.set_height_request(31);
+            b.set_cursor_from_name(Some("pointer"));
+            b.add_css_class("effect");
+            b.set_tooltip_text(Some(title));
+            b.update_property(&[gtk::accessible::Property::Label(title)]);
             let send = tx.clone();
-            let pop = menu.downgrade();
             b.connect_clicked(move |_| {
-                if let Some(p) = pop.upgrade() {
-                    p.popdown()
-                }
                 let _ = send.try_send(format!("mode:{name}"));
             });
-            options.append(&b);
+            effects.append(&b);
+            mode.push(b);
         }
-        menu.set_child(Some(&options));
-        let m = menu.clone();
-        mode.connect_clicked(move |_| m.popup());
-        mode.connect_destroy(move |_| menu.unparent());
-        effects.append(&mode);
-        let pair = gtk::Box::new(Horizontal, 6);
+        let pair = gtk::Box::new(Horizontal, 4);
+        pair.set_halign(gtk::Align::Center);
+        pair.set_valign(gtk::Align::Center);
         let first = Button::new();
         let second = Button::new();
         let slot = std::rc::Rc::new(std::cell::Cell::new(false));
@@ -165,7 +160,7 @@ impl Ui {
             } else {
                 "Editar segundo color"
             }));
-            b.set_size_request(42, 42);
+            b.set_size_request(35, 35);
             b.add_css_class("chip");
             let state = slot.clone();
             let a = first.downgrade();
@@ -184,7 +179,7 @@ impl Ui {
             });
             pair.append(b);
         }
-        effects.append(&pair);
+
         body.append(&effects);
         let row = gtk::Box::new(Horizontal, 14);
         let on = pill(tx, "on", "Encender", "on");
@@ -218,6 +213,7 @@ impl Ui {
             grid.attach(&dot, i as i32 % 4, i as i32 / 4, 1, 1);
             dots.push(dot);
         }
+        grid.attach(&pair, 3, 1, 1, 1);
         body.append(&grid);
         let bottom = gtk::Box::new(Horizontal, 14);
         let night = pill(tx, "240903", "Modo Noche", "moon");
@@ -266,8 +262,19 @@ impl Ui {
             self.night.remove_css_class("night")
         }
         self.hero.update(s);
-        let (_, title, count) = rgb::MODES[s.mode];
-        self.mode.set_label(&format!("{title}    ⌄"));
+        let count = rgb::MODES[s.mode].2;
+        for (i, b) in self.mode.iter().enumerate() {
+            if i == s.mode {
+                b.add_css_class("selected")
+            } else {
+                b.remove_css_class("selected")
+            }
+            b.update_state(&[gtk::accessible::State::Pressed(if i == s.mode {
+                gtk::AccessibleTristate::True
+            } else {
+                gtk::AccessibleTristate::False
+            })]);
+        }
         self.pair.set_visible(count == 2);
         if count != 2 {
             self.slot.set(false);
@@ -277,8 +284,8 @@ impl Ui {
             (true, &s.second, &self.second),
         ] {
             let chip = gtk::DrawingArea::builder()
-                .content_width(42)
-                .content_height(42)
+                .content_width(35)
+                .content_height(35)
                 .build();
             let color = gdk::RGBA::parse(format!("#{col}")).unwrap();
             chip.set_draw_func(move |_, c, w, h| {
@@ -288,7 +295,7 @@ impl Ui {
                     color.blue() as f64,
                     1.,
                 );
-                c.arc(w as f64 / 2., h as f64 / 2., 14., 0., std::f64::consts::TAU);
+                c.arc(w as f64 / 2., h as f64 / 2., 12., 0., std::f64::consts::TAU);
                 c.fill().unwrap();
             });
             b.set_child(Some(&chip));

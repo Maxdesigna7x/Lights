@@ -9,8 +9,8 @@ Control de iluminación de memorias Corsair Vengeance RGB Pro DDR4 para Linux, e
 ## Uso
 
 - El dibujo superior muestra una aproximación animada de la última selección. Los tres módulos se controlan juntos. La app no recibe telemetría en vivo de cada LED.
-- El selector ofrece Color fijo, Degradado, Transición, Pulso, Onda arcoíris, Onda de color, Visor, Lluvia, Marquesina, Arcoíris y Secuencial. Degradado usa el modo Custom con diez colores interpolados.
-- En efectos de dos colores, pulsa uno de los dos círculos pequeños y luego un color de la paleta. En los dos modos arcoíris, pulsar un color cambia a Color fijo.
+- Pasa el cursor sobre cada icono para ver su nombre. El contorno verde señala la selección. La fila ofrece Color fijo, Degradado, Transición, Pulso, Onda arcoíris, Onda de color, Visor, Lluvia, Marquesina, Arcoíris y Secuencial. Degradado usa el modo Custom con diez colores interpolados.
+- En efectos de dos colores, pulsa uno de los dos círculos pequeños junto al blanco y luego un color de la paleta. En los dos modos arcoíris, pulsar un color cambia a Color fijo.
 - **Encender** recupera el efecto guardado. **Apagar** envía negro. **Modo Noche** selecciona ámbar tenue. Usa **Ctrl + Alt + L** para alternar si configuraste el atajo en GNOME.
 - **Detectar** busca luces y muestra la lista. El foco pequeño de arriba permite consultar el estado guardado. OpenRGB trabaja en segundo plano y puede tardar varios segundos.
 - Cerrar o pulsar Esc oculta la ventana. Para salir, usa el menú del panel con AppIndicator o el comando `quit`.
