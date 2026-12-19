@@ -3,11 +3,11 @@ set -eu
 cd "$(dirname "$0")"
 base="$HOME/.local/share"
 dir="$base/focotron"
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-g++ -fPIC -O2 -Wall -std=c++17 main.cpp -o "$tmp/focotron" $(pkg-config --cflags --libs Qt6Widgets Qt6Network)
-install -Dm755 "$tmp/focotron" "$dir/focotron"
-install -Dm644 focotron.png "$dir/focotron-draw.png"
+cargo build --release --locked
+install -Dm755 "${CARGO_TARGET_DIR:-target}/release/focotron" "$dir/focotron"
+install -Dm644 focotron.png "$base/icons/hicolor/512x512/apps/focotron.png"
+touch "$base/icons/hicolor"
+if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$base/icons/hicolor"; fi
 mkdir -p "$base/applications"
 cat > "$base/applications/focotron.desktop" <<DESKTOP
 [Desktop Entry]
@@ -15,9 +15,10 @@ Type=Application
 Name=Focotrón
 Comment=Controla las luces RGB de tu PC
 Exec="$dir/focotron"
-Icon=$dir/focotron-draw.png
+Icon=focotron
+StartupWMClass=io.github.Maxdesigna7x.Focotron
 Terminal=false
-Categories=Utility;Qt;
+Categories=Utility;GTK;
 Keywords=RGB;LED;Luces;OpenRGB;
 Actions=On;Off;Night;
 
