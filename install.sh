@@ -5,9 +5,23 @@ base="$HOME/.local/share"
 dir="$base/focotron"
 cargo build --release --locked
 install -Dm755 "${CARGO_TARGET_DIR:-target}/release/focotron" "$dir/focotron"
-install -Dm644 focotron.png "$base/icons/hicolor/512x512/apps/focotron.png"
-touch "$base/icons/hicolor"
-if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$base/icons/hicolor"; fi
+# Ajustar el área visible al icono completo sin alterar el PNG original.
+theme="$base/icons/hicolor"
+mkdir -p "$theme/scalable/apps"
+icon=$(mktemp "$theme/scalable/apps/.focotron-XXXXXX")
+trap 'rm -f "$icon"' EXIT
+cat > "$icon" <<SVG
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 824 824">
+  <image x="-100" y="-100" width="1024" height="1024" xlink:href="data:image/png;base64,$(base64 -w0 focotron.png)"/>
+</svg>
+SVG
+chmod 644 "$icon"
+mv -f "$icon" "$theme/scalable/apps/focotron.svg"
+if cmp -s focotron.png "$theme/512x512/apps/focotron.png"; then
+    rm -f "$theme/512x512/apps/focotron.png"
+fi
+touch "$theme"
+if command -v gtk-update-icon-cache >/dev/null; then gtk-update-icon-cache -qtf "$theme"; fi
 mkdir -p "$base/applications"
 launcher="$base/applications/io.github.Maxdesigna7x.Focotron.desktop"
 tmp=$(mktemp "$base/applications/.lights-XXXXXX")

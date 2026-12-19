@@ -42,4 +42,4 @@ app="$HOME/.local/share/focotron/focotron"
 
 GTK dirige las órdenes a una sola instancia por sesión. Para probar el código ejecuta `cargo test --release --locked`. Con la aplicación cerrada, `FOCOTRON_CAPTURE=ventana.png target/release/focotron` guarda el primer cuadro sin iniciar la detección.
 
-Para desinstalar, sal de la aplicación, elimina el atajo y borra el archivo `~/.config/autostart/lights.desktop`, la carpeta `~/.local/share/focotron`, el lanzador `~/.local/share/applications/io.github.Maxdesigna7x.Focotron.desktop` y el icono `~/.local/share/icons/hicolor/512x512/apps/focotron.png`.
+Para desinstalar, sal de la aplicación, elimina el atajo y borra el archivo `~/.config/autostart/lights.desktop`, la carpeta `~/.local/share/focotron`, el lanzador `~/.local/share/applications/io.github.Maxdesigna7x.Focotron.desktop` y el icono `~/.local/share/icons/hicolor/scalable/apps/focotron.svg`.
