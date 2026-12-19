@@ -327,31 +327,43 @@ enum Job {
     Set(State),
 }
 async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<String>) {
-    let mut saved = State::read();
-    let mut desired = saved.clone();
-    ui.paint(&saved);
+    let mut desired = State::read();
+    ui.paint(&desired);
     let mut names = Vec::new();
     let (done, results) = async_channel::unbounded::<(Job, Result<Vec<String>, String>)>();
     let mut running = false;
     let mut pending = None;
     let mut scan = false;
-    let mut first_show = std::env::var_os("FOCOTRON_CAPTURE").is_none();
+    let mut applied: Option<State> = None;
+    let mut retries = 2;
+    let mut quitting = false;
     while let Ok(cmd) = rx.recv().await {
         match cmd.as_str() {
-            "show" => {
-                ui.win.present();
-                if !first_show || !names.is_empty() || running {
+            "show" | "restore" | "retry" => {
+                if cmd == "show" {
+                    ui.win.present();
+                }
+                if std::env::var_os("FOCOTRON_CAPTURE").is_some()
+                    || running
+                    || applied.as_ref() == Some(&desired)
+                {
                     continue;
                 }
-                first_show = false;
-                scan = true;
+                pending = Some(Job::Set(desired.clone()));
             }
             "quit" => {
+                if running {
+                    quitting = true;
+                    continue;
+                }
                 ui.win.application().unwrap().quit();
                 break;
             }
             "scan" => {
                 scan = true;
+                if applied.as_ref() != Some(&desired) {
+                    pending = Some(Job::Set(desired.clone()));
+                }
                 ui.message("Buscando luces…", true)
             }
             "done" => {
@@ -366,22 +378,31 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
                         ui.hero.count(names.len());
 
                         if let Job::Set(state) = job {
-                            saved = state
+                            applied = Some(state);
                         }
-                        let state = if saved.off {
-                            "Apagado".into()
-                        } else {
-                            rgb::MODES[saved.mode].1.to_string()
+                        let state = match &applied {
+                            Some(s) if s.off => "Apagado",
+                            Some(s) => rgb::MODES[s.mode].1,
+                            None => "Aplicando preferencias…",
                         };
                         ui.message(&format!("{}\n\n{state}", rgb::summary(&names)), false);
                     }
                     Err(e) => {
                         names.clear();
-                        ui.message(&e, true);
-                        if pending.is_none() {
-                            desired = saved.clone();
-                            ui.paint(&saved)
+                        applied = None;
+                        pending = None;
+                        if !ui.win.is_visible() && retries > 0 && !quitting {
+                            retries -= 1;
+                            let retry = tx.clone();
+                            glib::timeout_add_local_once(
+                                std::time::Duration::from_secs(5),
+                                move || {
+                                    let _ = retry.try_send("retry".into());
+                                },
+                            );
                         }
+                        eprintln!("{e}");
+                        ui.message(&e, ui.win.is_visible() && !quitting);
                     }
                 }
             }
@@ -390,7 +411,14 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
                 || key.starts_with("mode:")
                 || key.starts_with("second:") =>
             {
-                desired.apply(key);
+                // Persist intent before starting or queuing slow hardware work.
+                let mut next = desired.clone();
+                next.apply(key);
+                if let Err(e) = next.save() {
+                    ui.message(&format!("No se pudo guardar el cambio: {e}"), true);
+                    continue;
+                }
+                desired = next;
                 ui.paint(&desired);
                 pending = Some(Job::Set(desired.clone()));
             }
@@ -398,6 +426,10 @@ async fn controller(ui: Ui, rx: async_channel::Receiver<String>, tx: Sender<Stri
         }
         if running {
             continue;
+        }
+        if quitting && pending.is_none() {
+            ui.win.application().unwrap().quit();
+            break;
         }
         let job = if scan {
             scan = false;
@@ -455,7 +487,7 @@ fn main() {
             .unwrap_or("show".into());
         if !matches!(
             key.as_str(),
-            "show" | "on" | "off" | "toggle" | "scan" | "quit"
+            "show" | "restore" | "on" | "off" | "toggle" | "scan" | "quit"
         ) && !rgb::hex(&key)
             && !rgb::MODES.iter().any(|m| key == format!("mode:{}", m.0))
         {

@@ -30,7 +30,9 @@ pub fn hex(s: &str) -> bool {
 }
 impl State {
     pub fn read() -> Self {
-        let s = fs::read_to_string(path()).unwrap_or_default();
+        Self::parse(&fs::read_to_string(path()).unwrap_or_default())
+    }
+    fn parse(s: &str) -> Self {
         Self {
             color: s
                 .lines()
@@ -42,7 +44,15 @@ impl State {
                 .lines()
                 .find_map(|l| l.strip_prefix("mode="))
                 .and_then(|n| MODES.iter().position(|m| m.0 == n))
-                .unwrap_or(0),
+                .unwrap_or_else(|| {
+                    if !s.contains("mode=")
+                        && s.lines().any(|l| l.strip_prefix("color=").is_some_and(hex))
+                    {
+                        0
+                    } else {
+                        4
+                    }
+                }),
             second: s
                 .lines()
                 .filter_map(|l| l.strip_prefix("second="))
@@ -178,10 +188,7 @@ pub fn send(names: &[String], state: &State) -> Result<(), String> {
     if let Some(c) = &colors {
         args.extend(["--color", c]);
     }
-    run(&args)?;
-    state
-        .save()
-        .map_err(|_| "No se pudieron guardar las preferencias.".into())
+    run(&args).map(|_| ())
 }
 pub fn summary(names: &[String]) -> String {
     format!("{} × {}", names.len(), names[0])
@@ -189,6 +196,17 @@ pub fn summary(names: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn defaults_and_migration() {
+        let default = State::parse("");
+        assert!(!default.off);
+        assert_eq!(effect(&default), ("Rainbow Wave", None));
+        let old = State::parse("color=123456\noff=true");
+        assert!(old.off);
+        assert_eq!(old.mode, 0);
+        let restored = State::parse("color=123456\nsecond=FEDCBA\nmode=Visor\noff=false");
+        assert_eq!(effect(&restored), ("Visor", Some("123456,FEDCBA".into())));
+    }
     #[test]
     fn modes() {
         let mut s = State {

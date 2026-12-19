@@ -15,7 +15,7 @@ Control de iluminación de memorias Corsair Vengeance RGB Pro DDR4 para Linux, e
 - **Detectar** busca luces y muestra la lista. El foco pequeño de arriba permite consultar el estado guardado. OpenRGB trabaja en segundo plano y puede tardar varios segundos.
 - Cerrar o pulsar Esc oculta la ventana. Para salir, usa el menú del panel con AppIndicator o el comando `quit`.
 
-La app conserva las preferencias de la versión anterior en `~/.config/Focotron/Focotron.conf`. Los cambios realizados desde otras aplicaciones pueden diferir de la vista previa. Las órdenes se limitan a los módulos de memoria compatibles. La placa base, el procesador y los ventiladores quedan fuera del control de Lights.
+Lights guarda el encendido, el modo y ambos colores al seleccionarlos en `~/.config/Focotron/Focotron.conf`. Al arrancar, vuelve a aplicar esa selección. Si no hay preferencias, usa Onda arcoíris. El instalador crea `~/.config/autostart/lights.desktop` para restaurar la iluminación sin abrir la ventana al iniciar sesión. Puedes desactivar esa entrada desde las preferencias de inicio de tu escritorio. Los cambios realizados desde otras aplicaciones pueden diferir de la vista previa. Las órdenes se limitan a los módulos de memoria compatibles. La placa base, el procesador y los ventiladores quedan fuera del control de Lights.
 
 ## Arch Linux
 
@@ -42,4 +42,4 @@ app="$HOME/.local/share/focotron/focotron"
 
 GTK dirige las órdenes a una sola instancia por sesión. Para probar el código ejecuta `cargo test --release --locked`. Con la aplicación cerrada, `FOCOTRON_CAPTURE=ventana.png target/release/focotron` guarda el primer cuadro sin iniciar la detección.
 
-Para desinstalar, sal de la aplicación, elimina el atajo y borra la carpeta `~/.local/share/focotron`, el lanzador `~/.local/share/applications/focotron.desktop` y el icono `~/.local/share/icons/hicolor/512x512/apps/focotron.png`.
+Para desinstalar, sal de la aplicación, elimina el atajo y borra el archivo `~/.config/autostart/lights.desktop`, la carpeta `~/.local/share/focotron`, el lanzador `~/.local/share/applications/focotron.desktop` y el icono `~/.local/share/icons/hicolor/512x512/apps/focotron.png`.

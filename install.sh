@@ -36,3 +36,15 @@ Exec="$dir/focotron" 240903
 DESKTOP
 if command -v update-desktop-database >/dev/null; then update-desktop-database "$base/applications"; fi
 echo "Lights instalada en $dir"
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+mkdir -p "$autostart"
+cat > "$autostart/lights.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Lights
+Comment=Restaurar las luces de la RAM al iniciar sesión
+Exec="$dir/focotron" restore
+Icon=focotron
+Terminal=false
+StartupNotify=false
+DESKTOP
